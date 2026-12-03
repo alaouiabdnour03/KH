@@ -15,6 +15,7 @@ import {
   trackSimulatorCtaClick,
   trackSimulatorUsed,
 } from './tracking/googleAds';
+import { submitDevisLead, submitRdvLead } from './services/leadSubmission';
 
 // Format number in Moroccan Dirhams
 const formatDH = (n: number) => {
@@ -66,7 +67,9 @@ export default function App() {
   const [devisSrv, setDevisSrv] = useState('Comptabilité & reporting');
   const [devisEff, setDevisEff] = useState('1-5');
   const [devisMsg, setDevisMsg] = useState('');
+  const [devisSubmitting, setDevisSubmitting] = useState(false);
   const [devisSubmitted, setDevisSubmitted] = useState(false);
+  const [devisError, setDevisError] = useState<string | null>(null);
 
   // RDV form state
   const [rdvNom, setRdvNom] = useState('');
@@ -76,7 +79,9 @@ export default function App() {
   const [rdvDate, setRdvDate] = useState('');
   const [rdvSlot, setRdvSlot] = useState('');
   const [rdvMsg, setRdvMsg] = useState('');
+  const [rdvSubmitting, setRdvSubmitting] = useState(false);
   const [rdvSubmitted, setRdvSubmitted] = useState(false);
+  const [rdvError, setRdvError] = useState<string | null>(null);
   const [rdvSlotError, setRdvSlotError] = useState(false);
 
   // Min date for RDV (tomorrow)
@@ -219,16 +224,40 @@ export default function App() {
   };
 
   // Handle Devis submit
-  const handleDevisSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleDevisSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (devisSubmitting) return;
+
+    if (!devisNom.trim() || !devisTel.trim() || !isValidEmail(devisMail)) {
+      setDevisError('Merci de renseigner un nom, un numéro de téléphone et une adresse e-mail valide.');
+      setDevisSubmitted(false);
+      return;
+    }
+
+    setDevisSubmitting(true);
+    setDevisError(null);
+
+    const result = await submitDevisLead({
+      nom: devisNom,
+      societe: devisSoc,
+      telephone: devisTel,
+      email: devisMail,
+      service: devisSrv,
+      effectif: devisEff,
+      message: devisMsg,
+    });
+
+    setDevisSubmitting(false);
+
+    if (!result.ok) {
+      setDevisSubmitted(false);
+      setDevisError(result.error || 'Une erreur est survenue lors de l’envoi.');
+      return;
+    }
+
     setDevisSubmitted(true);
     // ▼▼ CONVERSION GOOGLE ADS – DEVIS SOUMIS ▼▼
-    if (
-      !devisTrackedRef.current &&
-      devisNom.trim() &&
-      devisTel.trim() &&
-      isValidEmail(devisMail)
-    ) {
+    if (!devisTrackedRef.current) {
       devisTrackedRef.current = true;
       trackDevisConversion({
         email: devisMail,
@@ -240,18 +269,48 @@ export default function App() {
   };
 
   // Handle RDV submit
-  const handleRdvSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleRdvSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (rdvSubmitting) return;
+
     if (!rdvSlot) {
       setRdvSlotError(true);
       return;
     }
     setRdvSlotError(false);
-    setRdvSubmitted(true);
-    // ▼▼ CONVERSION GOOGLE ADS – RDV RÉSERVÉ ▼▼
+
     const trimmedEmail = rdvMail.trim();
     const emailIsOk = !trimmedEmail || isValidEmail(trimmedEmail);
-    if (!rdvTrackedRef.current && rdvNom.trim() && rdvTel.trim() && rdvDate && emailIsOk) {
+    if (!rdvNom.trim() || !rdvTel.trim() || !rdvDate || !emailIsOk) {
+      setRdvError('Merci de vérifier vos coordonnées (nom, téléphone, date et e-mail si renseigné).');
+      setRdvSubmitted(false);
+      return;
+    }
+
+    setRdvSubmitting(true);
+    setRdvError(null);
+
+    const result = await submitRdvLead({
+      nom: rdvNom,
+      telephone: rdvTel,
+      email: trimmedEmail,
+      mode: rdvMode,
+      date: rdvDate,
+      slot: rdvSlot,
+      sujet: rdvMsg,
+    });
+
+    setRdvSubmitting(false);
+
+    if (!result.ok) {
+      setRdvSubmitted(false);
+      setRdvError(result.error || 'Une erreur est survenue lors de l’envoi.');
+      return;
+    }
+
+    setRdvSubmitted(true);
+    // ▼▼ CONVERSION GOOGLE ADS – RDV RÉSERVÉ ▼▼
+    if (!rdvTrackedRef.current) {
       rdvTrackedRef.current = true;
       trackRdvConversion({
         email: trimmedEmail,
@@ -263,15 +322,6 @@ export default function App() {
       });
     }
   };
-
-  const MAIL = 'Contact@lameconseil.com';
-  const WA = '212662732532';
-
-  const devisEmailSubject = `Demande de devis – ${devisNom}`;
-  const devisEmailBody = `Nom : ${devisNom}\nSociété : ${devisSoc || '-'}\nTéléphone : ${devisTel}\nE-mail : ${devisMail}\nService : ${devisSrv}\nSalariés : ${devisEff}\n\nBesoin : ${devisMsg || '-'}`;
-
-  const rdvEmailSubject = `Demande de rendez-vous – ${rdvNom}`;
-  const rdvEmailBody = `Nom : ${rdvNom}\nTéléphone : ${rdvTel}\nE-mail : ${rdvMail || '-'}\nType : ${rdvMode}\nDate souhaitée : ${rdvDate} à ${rdvSlot}\n\nSujet : ${rdvMsg || '-'}`;
 
   return (
     <>
@@ -1246,10 +1296,18 @@ export default function App() {
                     </label>
 
                     <div className="full lamec-actions">
-                      <button className="primary-button w-variant-c05778f2-d810-fb9a-83e4-ce13c637d0b6 w-inline-block" type="submit">
+                      <button
+                        className="primary-button w-variant-c05778f2-d810-fb9a-83e4-ce13c637d0b6 w-inline-block"
+                        disabled={devisSubmitting}
+                        type="submit"
+                      >
                         <div className="primary-button-text-block">
-                          <div className="button-text is-01">Envoyer ma demande</div>
-                          <div className="button-text is-02">Envoyer ma demande</div>
+                          <div className="button-text is-01">
+                            {devisSubmitting ? 'Envoi en cours...' : 'Envoyer ma demande'}
+                          </div>
+                          <div className="button-text is-02">
+                            {devisSubmitting ? 'Envoi en cours...' : 'Envoyer ma demande'}
+                          </div>
                         </div>
                         <div className="button-icon-block">
                           <div className="button-icon is-01 w-embed">
@@ -1272,30 +1330,20 @@ export default function App() {
                       </button>
                     </div>
 
+                    {devisError && (
+                      <div className="full lamec-result" style={{ borderColor: '#ea384c', marginTop: '1rem' }}>
+                        <b>Envoi impossible</b>
+                        <span>{devisError}</span>
+                      </div>
+                    )}
+
                     {devisSubmitted && (
                       <div className="full lamec-result" id="d-res">
-                        <b>Merci, votre demande est prête !</b>
+                        <b>Merci, votre demande a bien été envoyée !</b>
                         <span>
-                          Envoyez-la en un clic par e-mail ou WhatsApp : la demande n’est transmise au cabinet qu’une fois envoyée
-                          depuis votre messagerie.
+                          Votre demande de devis a bien été transmise à notre équipe. Nous vous répondrons dans les plus brefs
+                          délais.
                         </span>
-                        <div className="lamec-links">
-                          <a
-                            href={`mailto:${MAIL}?subject=${encodeURIComponent(devisEmailSubject)}&body=${encodeURIComponent(devisEmailBody)}`}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                          >
-                            Envoyer par e-mail
-                          </a>
-                          <a
-                            className="ghost"
-                            href={`https://wa.me/${WA}?text=${encodeURIComponent(devisEmailSubject + '\n\n' + devisEmailBody)}`}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                          >
-                            Envoyer par WhatsApp
-                          </a>
-                        </div>
                       </div>
                     )}
                   </form>
@@ -1427,10 +1475,18 @@ export default function App() {
                     </label>
 
                     <div className="full lamec-actions">
-                      <button className="primary-button w-variant-c05778f2-d810-fb9a-83e4-ce13c637d0b6 w-inline-block" type="submit">
+                      <button
+                        className="primary-button w-variant-c05778f2-d810-fb9a-83e4-ce13c637d0b6 w-inline-block"
+                        disabled={rdvSubmitting}
+                        type="submit"
+                      >
                         <div className="primary-button-text-block">
-                          <div className="button-text is-01">Demander ce rendez-vous</div>
-                          <div className="button-text is-02">Demander ce rendez-vous</div>
+                          <div className="button-text is-01">
+                            {rdvSubmitting ? 'Envoi en cours...' : 'Demander ce rendez-vous'}
+                          </div>
+                          <div className="button-text is-02">
+                            {rdvSubmitting ? 'Envoi en cours...' : 'Demander ce rendez-vous'}
+                          </div>
                         </div>
                         <div className="button-icon-block">
                           <div className="button-icon is-01 w-embed">
@@ -1460,30 +1516,20 @@ export default function App() {
                       </div>
                     )}
 
+                    {rdvError && (
+                      <div className="full lamec-result" style={{ borderColor: '#ea384c', marginTop: '1rem' }}>
+                        <b>Envoi impossible</b>
+                        <span>{rdvError}</span>
+                      </div>
+                    )}
+
                     {rdvSubmitted && (
                       <div className="full lamec-result" id="r-res">
-                        <b>Merci, votre rendez-vous est prêt !</b>
+                        <b>Merci, votre rendez-vous est bien enregistré !</b>
                         <span>
-                          Transmettez votre demande en un clic par e-mail ou WhatsApp : notre équipe vous répond rapidement pour
-                          confirmer le créneau.
+                          Votre demande pour le {rdvDate} à {rdvSlot} a bien été transmise à notre équipe. Nous vous
+                          contacterons rapidement pour confirmer ce créneau.
                         </span>
-                        <div className="lamec-links">
-                          <a
-                            href={`mailto:${MAIL}?subject=${encodeURIComponent(rdvEmailSubject)}&body=${encodeURIComponent(rdvEmailBody)}`}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                          >
-                            Envoyer par e-mail
-                          </a>
-                          <a
-                            className="ghost"
-                            href={`https://wa.me/${WA}?text=${encodeURIComponent(rdvEmailSubject + '\n\n' + rdvEmailBody)}`}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                          >
-                            Envoyer par WhatsApp
-                          </a>
-                        </div>
                       </div>
                     )}
                   </form>
