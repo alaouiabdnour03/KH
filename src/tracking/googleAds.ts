@@ -7,17 +7,17 @@
 // Remplacez ces valeurs par votre vrai Google Ads ID et vos 4 labels de conversion
 // (ou définissez les variables VITE_GOOGLE_ADS_ID et VITE_ADS_LABEL_* dans .env / Vercel).
 export const GOOGLE_ADS_CONFIG = {
-  ADS_ID: (import.meta.env.VITE_GOOGLE_ADS_ID || 'AW-123456789').trim(),
+  ADS_ID: (import.meta.env.VITE_GOOGLE_ADS_ID || 'AW-17899968763').trim(),
   GTM_ID: (import.meta.env.VITE_GTM_ID || '').trim(),
   LABELS: {
     // 1. "Devis soumis" (Submit lead form | One | Primary | Enhanced conversions ON)
-    DEVIS: (import.meta.env.VITE_ADS_LABEL_DEVIS || 'LABEL_DEVIS').trim(),
+    DEVIS: (import.meta.env.VITE_ADS_LABEL_DEVIS || 'wrWtCNXjt8QdEPuxr9dC').trim(),
     // 2. "RDV réservé" (Submit lead form | One | Primary | Enhanced conversions ON)
-    RDV: (import.meta.env.VITE_ADS_LABEL_RDV || 'LABEL_RDV').trim(),
+    RDV: (import.meta.env.VITE_ADS_LABEL_RDV || 'izUPCNLjt8QdEPuxr9dC').trim(),
     // 3. "Clic téléphone" (Calls | One | Secondary)
-    CALL: (import.meta.env.VITE_ADS_LABEL_CALL || 'LABEL_CALL').trim(),
+    CALL: (import.meta.env.VITE_ADS_LABEL_CALL || '78r2COaNucQdEPuxr9dC').trim(),
     // 4. "Devis simulateur" (Other | One | Secondary)
-    SIM: (import.meta.env.VITE_ADS_LABEL_SIM || 'LABEL_SIM').trim(),
+    SIM: (import.meta.env.VITE_ADS_LABEL_SIM || 'yOjQCNjjt8QdEPuxr9dC').trim(),
   },
 } as const;
 // ▲▲ FIN CONFIGURATION GOOGLE ADS ▲▲
@@ -55,17 +55,17 @@ export function initGoogleAdsTracking(): void {
   const gtag = ensureGtag();
   const { ADS_ID, GTM_ID } = GOOGLE_ADS_CONFIG;
 
-  // Si un ID personnalisé est fourni via VITE_GOOGLE_ADS_ID, charger dynamiquement gtag.js pour cet ID
-  if (ADS_ID && ADS_ID !== 'AW-123456789') {
+  // Si un ID différent de celui d'index.html est fourni via VITE_GOOGLE_ADS_ID, charger et configurer dynamiquement gtag.js
+  if (ADS_ID) {
     const existingScript = document.querySelector(`script[src*="googletagmanager.com/gtag/js?id=${ADS_ID}"]`);
     if (!existingScript) {
       const script = document.createElement('script');
       script.async = true;
       script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ADS_ID)}`;
       document.head.appendChild(script);
+      gtag('js', new Date());
+      gtag('config', ADS_ID);
     }
-    gtag('js', new Date());
-    gtag('config', ADS_ID);
   }
 
   // Support optionnel Google Tag Manager si VITE_GTM_ID est renseigné
