@@ -24,7 +24,7 @@ export const GOOGLE_ADS_CONFIG = {
 
 declare global {
   interface Window {
-    dataLayer: Array<Record<string, unknown> | unknown[]>;
+    dataLayer: Array<Record<string, unknown> | unknown[] | IArguments>;
     gtag?: (...args: unknown[]) => void;
     __lamecTrackingInit?: boolean;
   }
@@ -38,7 +38,7 @@ function ensureGtag(): (...args: unknown[]) => void {
   if (typeof window.gtag !== 'function') {
     window.gtag = function gtag() {
       // eslint-disable-next-line prefer-rest-params
-      window.dataLayer.push(Array.from(arguments));
+      window.dataLayer.push(arguments);
     };
   }
   return window.gtag;
@@ -64,7 +64,7 @@ export function initGoogleAdsTracking(): void {
       script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ADS_ID)}`;
       document.head.appendChild(script);
       gtag('js', new Date());
-      gtag('config', ADS_ID);
+      gtag('config', ADS_ID, { allow_enhanced_conversions: true });
     }
   }
 
@@ -143,7 +143,6 @@ export function trackDevisConversion(params: {
   // Conversion Google Ads directe (gtag.js)
   gtag('event', 'conversion', {
     send_to: `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.DEVIS}`,
-    email: normalizedEmail,
   });
 }
 
@@ -188,7 +187,6 @@ export function trackRdvConversion(params: {
   // Conversion Google Ads directe (gtag.js)
   gtag('event', 'conversion', {
     send_to: `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.RDV}`,
-    ...(hasValidEmail ? { email: trimmedEmail } : {}),
   });
 }
 

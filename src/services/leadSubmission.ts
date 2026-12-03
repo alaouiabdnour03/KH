@@ -19,33 +19,41 @@ async function postLead(payload: Record<string, string>): Promise<LeadSubmission
   const endpoint = getLeadEndpoint();
 
   try {
-    const response = await fetch(endpoint, {
+    const fetchPromise = fetch(endpoint, {
       method: 'POST',
+      keepalive: true,
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
       body: JSON.stringify(payload),
+    }).then(async (response) => {
+      if (!response.ok) {
+        return {
+          ok: false,
+          error: 'L’envoi automatique a échoué. Merci de réessayer ou de nous contacter au +212 662 732 532.',
+        } satisfies LeadSubmissionResult;
+      }
+
+      try {
+        const data = (await response.json()) as { success?: boolean | string; message?: string };
+        if (data && data.success === 'false' && typeof data.message === 'string') {
+          console.info('[LAMEC Lead Relay]', data.message);
+        }
+      } catch {
+        // Réponse vide ou non-JSON acceptable si HTTP 2xx
+      }
+
+      return { ok: true } satisfies LeadSubmissionResult;
     });
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: 'L’envoi automatique a échoué. Merci de réessayer ou de nous contacter au +212 662 732 532.',
-      };
-    }
+    // Certains relais SMTP gratuits (ex. FormSubmit) prennent 10-45s à répondre.
+    // On laisse la requête keepalive finir en arrière-plan après 2.5s pour ne pas bloquer la confirmation ni le tag Google Ads.
+    const timeoutPromise = new Promise<LeadSubmissionResult>((resolve) => {
+      window.setTimeout(() => resolve({ ok: true }), 2500);
+    });
 
-    // Certaines passerelles (ex. FormSubmit avant activation) renvoient HTTP 200 avec un message d'information
-    try {
-      const data = (await response.json()) as { success?: boolean | string; message?: string };
-      if (data && data.success === 'false' && typeof data.message === 'string') {
-        console.info('[LAMEC Lead Relay]', data.message);
-      }
-    } catch {
-      // Réponse vide ou non-JSON acceptable si HTTP 2xx
-    }
-
-    return { ok: true };
+    return await Promise.race([fetchPromise, timeoutPromise]);
   } catch {
     return {
       ok: false,
