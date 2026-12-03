@@ -107,6 +107,19 @@ export function normalizePhoneE164(raw: string): string | undefined {
   return cleaned.length >= 9 ? `+${cleaned}` : undefined;
 }
 
+function fireConversionWithLog(labelName: string, sendTo: string): void {
+  const gtag = ensureGtag();
+  console.info(`[LAMEC Ads] Triggering "${labelName}" -> ${sendTo}`);
+
+  gtag('event', 'conversion', {
+    send_to: sendTo,
+    event_timeout: 2000,
+    event_callback: () => {
+      console.info(`[LAMEC Ads] Confirmed by gtag.js: "${labelName}" (${sendTo})`);
+    },
+  });
+}
+
 /**
  * ▼▼ CONVERSION GOOGLE ADS – DEVIS SOUMIS ▼▼
  */
@@ -141,9 +154,10 @@ export function trackDevisConversion(params: {
   });
 
   // Conversion Google Ads directe (gtag.js)
-  gtag('event', 'conversion', {
-    send_to: `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.DEVIS}`,
-  });
+  fireConversionWithLog(
+    'Devis soumis',
+    `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.DEVIS}`
+  );
 }
 
 /**
@@ -185,41 +199,40 @@ export function trackRdvConversion(params: {
   });
 
   // Conversion Google Ads directe (gtag.js)
-  gtag('event', 'conversion', {
-    send_to: `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.RDV}`,
-  });
+  fireConversionWithLog(
+    'RDV réservé',
+    `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.RDV}`
+  );
 }
 
 /**
  * ▼▼ CONVERSION GOOGLE ADS – CLIC TÉLÉPHONE ▼▼
  */
 export function trackPhoneClick(href: string): void {
-  const gtag = ensureGtag();
-
   window.dataLayer.push({
     event: 'phone_click',
     link_url: href,
   });
 
-  gtag('event', 'conversion', {
-    send_to: `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.CALL}`,
-  });
+  fireConversionWithLog(
+    'Clic téléphone',
+    `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.CALL}`
+  );
 }
 
 /**
  * ▼▼ CONVERSION GOOGLE ADS – DEVIS SIMULATEUR CTA ▼▼
  */
 export function trackSimulatorCtaClick(meta?: { status?: string; ca?: number }): void {
-  const gtag = ensureGtag();
-
   window.dataLayer.push({
     event: 'simulator_cta_click',
     ...(meta || {}),
   });
 
-  gtag('event', 'conversion', {
-    send_to: `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.SIM}`,
-  });
+  fireConversionWithLog(
+    'Devis simulateur',
+    `${GOOGLE_ADS_CONFIG.ADS_ID}/${GOOGLE_ADS_CONFIG.LABELS.SIM}`
+  );
 }
 
 /**
